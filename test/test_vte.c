@@ -310,6 +310,53 @@ START_TEST(test_vte_osc4)
 }
 END_TEST
 
+static int last_char_cb(struct tsm_screen *con, uint64_t id, const uint32_t *ch, size_t len,
+						unsigned int width, unsigned int posx, unsigned int posy,
+						const struct tsm_screen_attr *attr, tsm_age_t age, void *data)
+{
+	uint32_t *last = data;
+
+	UNUSED(con);
+	UNUSED(id);
+	UNUSED(width);
+	UNUSED(posx);
+	UNUSED(posy);
+	UNUSED(attr);
+	UNUSED(age);
+
+	if (len)
+		*last = ch[0];
+	return 0;
+}
+
+START_TEST(test_vte_8bit_input)
+{
+	struct tsm_screen *screen;
+	struct tsm_vte *vte;
+	uint32_t last = 0;
+	int r;
+
+	r = tsm_screen_new(&screen, log_cb, NULL);
+	ck_assert_int_eq(r, 0);
+
+	r = tsm_vte_new(&vte, screen, write_cb, NULL, log_cb, NULL);
+	ck_assert_int_eq(r, 0);
+
+	/* DECSCL level 2 enables 8bit mode, with DEC supplemental graphics in GR */
+	tsm_vte_input(vte, "\033[62\"p\xe9", 7);
+	tsm_screen_draw(screen, last_char_cb, &last);
+	ck_assert_uint_eq(last, 0xe9);
+
+	/* GR follows G1: 0xf1 is a horizontal line in DEC special graphics */
+	tsm_vte_input(vte, "\033)0\xf1", 4);
+	tsm_screen_draw(screen, last_char_cb, &last);
+	ck_assert_uint_eq(last, 0x2500);
+
+	tsm_vte_unref(vte);
+	tsm_screen_unref(screen);
+}
+END_TEST
+
 START_TEST(test_vte_backspace_key)
 {
 	struct tsm_screen *screen;
@@ -567,6 +614,7 @@ TEST_DEFINE_CASE(misc)
 	TEST(test_vte_custom_palette)
 	TEST(test_vte_osc_query)
 	TEST(test_vte_osc4)
+	TEST(test_vte_8bit_input)
 	TEST(test_vte_backspace_key)
 	TEST(test_vte_get_flags)
 	TEST(test_vte_decrqm_no_reset)
