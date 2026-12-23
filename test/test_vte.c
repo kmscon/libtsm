@@ -470,6 +470,50 @@ START_TEST(test_vte_csi_cursor_up_down)
 }
 END_TEST
 
+static int first_cells_cb(struct tsm_screen *con, uint64_t id, const uint32_t *ch, size_t len,
+						  unsigned int width, unsigned int posx, unsigned int posy,
+						  const struct tsm_screen_attr *attr, tsm_age_t age, void *data)
+{
+	uint32_t *cells = data;
+
+	UNUSED(con);
+	UNUSED(id);
+	UNUSED(width);
+	UNUSED(attr);
+	UNUSED(age);
+
+	if (posy == 0 && posx < 4)
+		cells[posx] = len ? ch[0] : 0;
+	return 0;
+}
+
+/* ncurses programs send ESC ) 0 (enacs) at startup with TERM=linux, and leave it set on exit */
+START_TEST(test_vte_g1_graphics)
+{
+	struct tsm_screen *screen;
+	struct tsm_vte *vte;
+	uint32_t cells[4] = {0};
+	int r;
+
+	r = tsm_screen_new(&screen, log_cb, NULL);
+	ck_assert_int_eq(r, 0);
+
+	r = tsm_vte_new(&vte, screen, write_cb, NULL, log_cb, NULL);
+	ck_assert_int_eq(r, 0);
+
+	/* SO q SI is a horizontal line, U+00E9 and U+00E7 are letters */
+	tsm_vte_input(vte, "\033)0\016q\017q\xc3\xa9\xc3\xa7", 11);
+	tsm_screen_draw(screen, first_cells_cb, cells);
+	ck_assert_uint_eq(cells[0], 0x2500);
+	ck_assert_uint_eq(cells[1], 'q');
+	ck_assert_uint_eq(cells[2], 0xe9);
+	ck_assert_uint_eq(cells[3], 0xe7);
+
+	tsm_vte_unref(vte);
+	tsm_screen_unref(screen);
+}
+END_TEST
+
 static bool bell_cb_called = false;
 
 static void bell_cb(struct tsm_vte *vte, void *data)
@@ -571,6 +615,7 @@ TEST_DEFINE_CASE(misc)
 	TEST(test_vte_get_flags)
 	TEST(test_vte_decrqm_no_reset)
 	TEST(test_vte_csi_cursor_up_down)
+	TEST(test_vte_g1_graphics)
 TEST_END_CASE
 
 TEST_DEFINE_CASE(bell)
