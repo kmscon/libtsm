@@ -2213,6 +2213,12 @@ static uint32_t vte_map(struct tsm_vte *vte, uint32_t val)
 		}
 		break;
 	case 161 ... 254:
+		/*
+		 * GR only applies to 8bit mode. In UTF-8 mode this is already a
+		 * Unicode code point, and must not go through G1-G3.
+		 */
+		if (!(vte->flags & TSM_VTE_FLAG_8BIT_MODE))
+			break;
 		if (vte->grt) {
 			val = (**vte->grt)[val - 160];
 			vte->grt = NULL;
