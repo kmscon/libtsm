@@ -318,8 +318,10 @@ static int selection_count_lines(struct tsm_screen *con, struct selection_pos *s
  */
 static unsigned int calc_line_copy_buffer(struct tsm_screen *con, unsigned int num_lines)
 {
-	// 4 is the max size of a Unicode character
-	return con->size_x * num_lines * 4 + 1;
+	// 4 is the max size of a Unicode character, and copy_line()
+	// appends a newline after every line, so each line needs
+	// size_x * 4 + 1 bytes. The extra byte is for the terminating NUL.
+	return (con->size_x * 4 + 1) * num_lines + 1;
 }
 
 static int copy_lines(struct tsm_screen *con, struct selection_pos *start, struct selection_pos *end, char *buf, int pos)
