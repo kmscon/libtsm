@@ -926,6 +926,41 @@ START_TEST(test_screen_copy_lines_wide_utf8)
 }
 END_TEST
 
+START_TEST(test_screen_copy_after_shrink)
+{
+	struct tsm_screen *screen;
+	struct tsm_screen_attr attr;
+	int r, i;
+	char *str = NULL;
+
+	r = tsm_screen_new(&screen, NULL, NULL);
+	ck_assert_int_eq(r, 0);
+
+	r = tsm_screen_resize(screen, 80, 24);
+	ck_assert_int_eq(r, 0);
+
+	memset(&attr, 0, sizeof(attr));
+	/* U+2500 has a 3-byte UTF-8 encoding */
+	for (i = 0; i < 80; i++)
+		tsm_screen_write(screen, 0x2500, &attr);
+
+	tsm_screen_selection_start(screen, 0, 0);
+	tsm_screen_selection_target(screen, 79, 0);
+
+	/* The line keeps its 80 cells and the selection its end */
+	r = tsm_screen_resize(screen, 20, 24);
+	ck_assert_int_eq(r, 0);
+
+	r = tsm_screen_selection_copy(screen, &str);
+	ck_assert_ptr_ne(NULL, str);
+	ck_assert_int_eq(80 * 3, r);
+	ck_assert_int_eq(80 * 3, strlen(str));
+	free(str);
+
+	tsm_screen_unref(screen);
+}
+END_TEST
+
 TEST_DEFINE_CASE(misc)
 	TEST(test_screen_copy_incomplete)
 	TEST(test_screen_copy_one_cell)
@@ -940,6 +975,7 @@ TEST_DEFINE_CASE(misc)
 	TEST(test_screen_copy_lines_sb_scrolled)
 	TEST(test_screen_copy_lines_sb_scrolled_cut_off)
 	TEST(test_screen_copy_lines_wide_utf8)
+	TEST(test_screen_copy_after_shrink)
 	TEST(test_screen_robustness)
 TEST_END_CASE
 
