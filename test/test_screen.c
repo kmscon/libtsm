@@ -291,11 +291,33 @@ START_TEST(test_screen_sb_get_line_pos)
 END_TEST
 
 
+START_TEST(test_screen_insert_wide_char)
+{
+	struct tsm_screen *screen;
+	struct tsm_screen_attr attr;
+	int r;
+
+	r = tsm_screen_new(&screen, NULL, NULL);
+	ck_assert_int_eq(r, 0);
+
+	/* A character that is wider than the screen */
+	r = tsm_screen_resize(screen, 1, 5);
+	ck_assert_int_eq(r, 0);
+
+	memset(&attr, 0, sizeof(attr));
+	tsm_screen_set_flags(screen, TSM_SCREEN_INSERT_MODE);
+	tsm_screen_write(screen, 0x4e00, &attr);
+
+	tsm_screen_unref(screen);
+}
+END_TEST
+
 TEST_DEFINE_CASE(misc)
 	TEST(test_screen_init)
 	TEST(test_screen_null)
 	TEST(test_screen_resize_alt_colors)
 	TEST(test_screen_sb_get_line_pos)
+	TEST(test_screen_insert_wide_char)
 TEST_END_CASE
 
 TEST_DEFINE(
