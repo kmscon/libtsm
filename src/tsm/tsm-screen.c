@@ -187,10 +187,9 @@ static int line_resize(struct tsm_screen *con, struct line *line,
 	return 0;
 }
 
+/* Also without an active selection, as it may become active again */
 static void clear_selection_on_line(struct tsm_screen *con, struct line *line)
 {
-	if (!con->sel_active)
-		return;
 	if (con->sel_begin.line == line)
 		con->sel_begin.line = NULL;
 	if (con->sel_start.line == line)
@@ -384,7 +383,7 @@ static void screen_write(struct tsm_screen *con, unsigned int x,
 	line = con->lines[y];
 
 	if ((con->flags & TSM_SCREEN_INSERT_MODE) &&
-	    (int)x < ((int)con->size_x - len)) {
+	    len < con->size_x && x < con->size_x - len) {
 		line->age = con->age_cnt;
 		memmove(&line->cells[x + len], &line->cells[x],
 			sizeof(struct cell) * (con->size_x - len - x));
@@ -813,14 +812,12 @@ void tsm_screen_clear_sb(struct tsm_screen *con)
 	/* TODO: more sophisticated ageing */
 	con->age = con->age_cnt;
 
-	if (con->sel_active) {
-		if (con->sel_begin.line && is_in_scrollback(&con->sel_begin))
-			con->sel_begin.line = NULL;
-		if (con->sel_start.line && is_in_scrollback(&con->sel_start))
-			con->sel_start.line = NULL;
-		if (con->sel_end.line && is_in_scrollback(&con->sel_end))
-			con->sel_end.line = NULL;
-	}
+	if (is_in_scrollback(&con->sel_begin))
+		con->sel_begin.line = NULL;
+	if (is_in_scrollback(&con->sel_start))
+		con->sel_start.line = NULL;
+	if (is_in_scrollback(&con->sel_end))
+		con->sel_end.line = NULL;
 	shl_dlist_for_each_safe(iter, safe, &con->sb.list) {
 		tmp = shl_dlist_entry(iter, struct line, list);
 		shl_dlist_unlink(&tmp->list);

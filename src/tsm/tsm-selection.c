@@ -117,6 +117,7 @@ static void word_select(struct tsm_screen *con,
 	if (end >= line->size)
 		end = line->size - 1;
 	con->sel_start.x = start;
+	con->sel_begin = con->sel_start;
 	con->sel_end.x = end;
 	con->sel_end.line = line;
 	con->sel_active = true;
@@ -133,6 +134,7 @@ void tsm_screen_selection_reset(struct tsm_screen *con)
 	con->age = con->age_cnt;
 
 	con->sel_active = false;
+	con->sel_begin.line = NULL;
 	con->sel_start.line = NULL;
 	con->sel_end.line = NULL;
 }
@@ -299,29 +301,28 @@ static struct line *get_next_line(struct tsm_screen *con, struct line *line, uns
 	return NULL;
 }
 
-static int selection_count_lines(struct tsm_screen *con, struct selection_pos *start, struct selection_pos *end)
+/*
+ * Calculate the maximum needed space for the selected lines
+ *
+ * Lines keep their size when the screen gets smaller, so con->size_x is not the
+ * limit.
+ */
+static size_t selection_buffer_size(struct tsm_screen *con, struct selection_pos *start, struct selection_pos *end)
 {
-	int count = 1;
+	// for the terminating zero
+	size_t size = 1;
 	unsigned int index = get_line_index(con, start->line);
 	struct line *iter;
 
 	iter = start->line;
-	while (iter && iter != end->line) {
-		count++;
+	while (iter) {
+		// 4 is the max size of a Unicode character, plus the line break
+		size += (size_t)iter->size * 4 + 1;
+		if (iter == end->line)
+			break;
 		iter = get_next_line(con, iter, &index);
 	}
-	return count;
-}
-
-/*
- * Calculate the maximum needed space for the number of lines given
- */
-static unsigned int calc_line_copy_buffer(struct tsm_screen *con, unsigned int num_lines)
-{
-	// 4 is the max size of a Unicode character, and copy_line()
-	// appends a newline after every line, so each line needs
-	// size_x * 4 + 1 bytes. The extra byte is for the terminating NUL.
-	return (con->size_x * 4 + 1) * num_lines + 1;
+	return size;
 }
 
 static int copy_lines(struct tsm_screen *con, struct selection_pos *start, struct selection_pos *end, char *buf, int pos)
@@ -344,9 +345,7 @@ int tsm_screen_selection_copy(struct tsm_screen *con, char **out)
 {
 	struct selection_pos *start = &con->sel_start;
 	struct selection_pos *end = &con->sel_end;
-	int buf_size = 0;
 	int pos = 0;
-	int total_lines;
 
 	if (!con || !out) {
 		return -EINVAL;
@@ -370,10 +369,7 @@ int tsm_screen_selection_copy(struct tsm_screen *con, char **out)
 		start->x = 0;
 	}
 
-	total_lines =  selection_count_lines(con, start, end);
-	buf_size = calc_line_copy_buffer(con, total_lines);
-
-	*out = calloc(buf_size, 1);
+	*out = calloc(selection_buffer_size(con, start, end), 1);
 	if (!*out) {
 		return -ENOMEM;
 	}
