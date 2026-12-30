@@ -52,7 +52,7 @@ The following options are available:
 
 ## Dependencies
 ### Required
-- [meson](https://mesonbuild.com) >= 3.5
+- [meson](https://mesonbuild.com) >= 1.1
 ### Optional
 - `xkbcommon-keysyms.h` from xkbcommon (Optional. Will use private copy if not found.)
 ## Test suite
