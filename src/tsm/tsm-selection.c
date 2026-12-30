@@ -117,6 +117,7 @@ static void word_select(struct tsm_screen *con,
 	if (end >= line->size)
 		end = line->size - 1;
 	con->sel_start.x = start;
+	con->sel_begin = con->sel_start;
 	con->sel_end.x = end;
 	con->sel_end.line = line;
 	con->sel_active = true;
@@ -133,6 +134,7 @@ void tsm_screen_selection_reset(struct tsm_screen *con)
 	con->age = con->age_cnt;
 
 	con->sel_active = false;
+	con->sel_begin.line = NULL;
 	con->sel_start.line = NULL;
 	con->sel_end.line = NULL;
 }
